@@ -90,7 +90,8 @@
       "Revert": "Revert",
       "Disarmed": "Disarmed",
       "DisarmedOffHint": "Disarm this tile: none of its triggers fire automatically until it is re-armed. GM manual fires still run. Saved immediately.",
-      "DisarmedOnHint": "This tile is disarmed. Click to re-arm it (saved immediately)."
+      "DisarmedOnHint": "This tile is disarmed. Click to re-arm it (saved immediately).",
+      "SequencerDatabase": "Sequencer Database Viewer: click an entry to copy its path, then paste it here"
     },
     "Event": {
       "enter": "Token enters tile",
@@ -197,7 +198,12 @@
       "ShakeMedium": "Medium",
       "ShakeHigh": "High",
       "ShakeCustom": "Custom (pixels)",
-      "PickArea": "— pick an area —"
+      "PickArea": "— pick an area —",
+      "EffectPlace": "At a place",
+      "EffectProjectile": "From one place to another (projectile, beam)",
+      "FromDoc": "A picked tile, token or note",
+      "EffectEndTile": "All lasting animations this tile started",
+      "EffectEndName": "Lasting animations with a name"
     },
     "Field": {
       "RollKind": "Roll",
@@ -228,7 +234,7 @@
       "PanTo": "Pan to",
       "Zoom": "Zoom (0 = keep)",
       "Who": "For",
-      "EffectFile": "Effect file (Sequencer / JB2A)",
+      "EffectFile": "Effect (file or Sequencer database entry)",
       "At": "Play at",
       "Scale": "Scale",
       "BelowTokens": "Below tokens",
@@ -260,13 +266,33 @@
       "ShakeAmount": "Strength (pixels)",
       "ShakeAmountHint": "How far the view moves, in screen pixels (low is 6, medium 14, high 28).",
       "Area": "Area",
-      "AreaHint": "An area of Dxcufgb's Canvas Effects on this tile's scene."
+      "AreaHint": "An area of Dxcufgb's Canvas Effects on this tile's scene.",
+      "EffectFileHint": "A file path, or a Sequencer database entry such as jb2a.explosion.01.orange or blfx.spell.template.circle.explosion1.fireball1.orange. Open the Database Viewer with the database button and click an entry to copy its path. For a projectile, an entry with ranged lengths (05ft, 15ft, 30ft…) picks the length that fits the distance.",
+      "EffectMode": "Kind",
+      "EffectFrom": "From",
+      "EffectFromDoc": "Start at",
+      "Repeats": "Times to play",
+      "RepeatDelay": "Seconds between plays",
+      "EffectDuration": "Duration (seconds, 0 = the file's length)",
+      "EffectDurationHint": "Plays a looping file for this long. A lasting animation ignores it until it is stopped.",
+      "Fade": "Fade in and out (seconds)",
+      "Opacity": "Opacity",
+      "RandomRotation": "Random rotation",
+      "RandomMirror": "Random mirroring",
+      "WaitForEffect": "Wait until it has played",
+      "WaitForEffectHint": "The next action in the list starts when the animation ends, e.g. damage when the fireball lands.",
+      "Persist": "Lasting (until stopped)",
+      "PersistHint": "Keeps playing, also after a reload, until a “Stop animation” action or Sequencer's Effect Manager ends it. On a token, it follows the token.",
+      "EffectName": "Animation name",
+      "EffectNameHint": "A name to stop it by with a “Stop animation” action. Lasting animations with the same name on the scene stop together.",
+      "EffectEndScope": "Stop"
     },
     "Placeholder": {
       "PromptText": "The flagstone clicks under your foot!",
       "Message": "{token} stepped on the pressure plate.",
       "MacroArgs": "{\"key\": \"value\"}",
-      "TriggerName": "e.g. Spike trap"
+      "TriggerName": "e.g. Spike trap",
+      "EffectFile": "jb2a.explosion.01.orange"
     },
     "Group": {
       "Rolls": "Rolls & effects on tokens",
@@ -297,7 +323,8 @@
       "toggleTrigger": "Enable / disable a trigger",
       "stopActions": "Stop (skip remaining actions)",
       "armTile": "Disarm / arm tile",
-      "canvasEffectArea": "Show / hide canvas effect area"
+      "canvasEffectArea": "Show / hide canvas effect area",
+      "effectEnd": "Stop animation (Sequencer)"
     },
     "Roll": {
       "Title": "Roll requested",
@@ -335,7 +362,8 @@
       "Saved": "Tile triggers saved.",
       "Fired": "Fired “{trigger}” (token: {token}).",
       "TooFar": "Too far away. Move closer to use it.",
-      "NoTile": "The tile no longer exists."
+      "NoTile": "The tile no longer exists.",
+      "UnknownEffect": "Tile Triggers: Sequencer has no database entry “{file}”. Is the module with that animation (e.g. JB2A or BLFX) active?"
     },
     "ThisTile": "this tile",
     "HUD": {

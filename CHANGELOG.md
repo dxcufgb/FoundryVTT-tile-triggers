@@ -1,5 +1,18 @@
 # Changelog
 
+## 1.3.0
+
+- **Play animation (Sequencer)** does much more:
+  - **Effect** takes a Sequencer database entry (e.g. `jb2a.explosion.01.orange`, `blfx.spell.template.circle.explosion1.fireball1.orange`) as well as a file. A database button opens Sequencer's Database Viewer, and an entry Sequencer doesn't know shows a warning instead of failing silently.
+  - New kind **From one place to another**: projectiles and beams from this tile, the triggering token, a random patch or a picked tile, token or note to the targets. Ranged entries pick the length that fits the distance.
+  - **Play at** also offers **All tokens on this tile** and **Picked tokens** (one animation each).
+  - New options: times to play and seconds between plays, duration, fade in and out, opacity, random rotation, random mirroring, and **For** (everyone, the players, the token's player(s) or only the GM).
+  - **Wait until it has played** holds up the next action until the animation ends, e.g. damage when the fireball lands.
+  - **Lasting (until stopped)** with an optional name; on a token it follows the token.
+- New action **Stop animation (Sequencer)**: end the lasting animations this tile started, or those with a name, on the tile's scene.
+- Existing *Play animation* actions work as before.
+- Unit tests for the animation builder.
+
 ## 1.2.2
 
 - Optional integration with Dxcufgb's Debug Recorder (`dxcufgbs-debug-recorder`): while the GM records, Tile Triggers adds a snapshot of its runtime state (trigger and action counts on the viewed scene, detected integrations, engine queues, error counts) and breadcrumbs for trigger evaluation, firing, refusals, actions, saving throw results, socket relays and the editor. Only counts, booleans and the module's own ids are recorded, never names, texts, paths or URLs. Without the recorder nothing changes.

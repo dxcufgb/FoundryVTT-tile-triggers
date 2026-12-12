@@ -7,6 +7,7 @@
  * def = {
  *   label, icon, group,
  *   fields: [{key, type, label, hint, default, options, docTypes, fileType, min, max, step, showIf(action)}],
+ *                                    // sequencerDb: a file field also gets a Sequencer Database Viewer button
  *                                    // options: an object, or a function (context) => object
  *   branches: true|false,            // has "on success" / "on failure" action lists (action.success /
  *                                    // action.fail); run() runs them itself, e.g. with api.runActions
@@ -24,7 +25,8 @@ import { MODULE_ID, QUERY_ROLL, SOCKET, MAX_DEPTH } from "./constants.js";
 import { tileContains, tokenInside, centerAt } from "./geometry.js";
 import { isDisarmed, setDisarmed } from "./disarm.js";
 import { SHAKE_STRENGTHS, shakeAmplitude, shakeSeconds, shakeCanvas } from "./shake.js";
-import { crumb, noteError } from "./debug-recorder.js";
+import { crumb, noteError, ownId } from "./debug-recorder.js";
+import { MAX_REPEATS, sequencerApi, isDatabasePath, databaseEntryKnown, effectOptions, addEffects, endEffects } from "./sequencer.js";
 
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const L = key => game.i18n.localize(key);
@@ -856,25 +858,81 @@ registerAction("shake", {
   }
 });
 
+const EFFECT_AT = {
+  token: "DXTT.Option.TriggerToken", inside: "DXTT.Option.TargetInside", picked: "DXTT.Option.TargetPicked",
+  tile: "DXTT.Option.ThisTile", patch: "DXTT.Option.RandomPatch"
+};
+const EFFECT_FROM = {
+  tile: "DXTT.Option.ThisTile", token: "DXTT.Option.TriggerToken", patch: "DXTT.Option.RandomPatch", doc: "DXTT.Option.FromDoc"
+};
+const EFFECT_MODES = { place: "DXTT.Option.EffectPlace", projectile: "DXTT.Option.EffectProjectile" };
+
+/** Where a "Play animation" action plays: [{point, size}] or [{token}], see addEffects. */
+function effectPlaces(action, ctx, patch) {
+  const area = r => ({ point: { x: r.x + r.width / 2, y: r.y + r.height / 2 }, size: { width: r.width, height: r.height } });
+  switch (action.at) {
+    case "patch": return patch ? [area(patch)] : [];
+    case "tile": return [{ point: docCenter(ctx.tile), size: { width: ctx.tile.width, height: ctx.tile.height } }];
+    case "inside": return resolveTargets({ target: "inside" }, ctx).map(token => ({ token }));
+    case "picked": return resolveTargets({ target: "picked", targetTokens: action.targetTokens }, ctx).map(token => ({ token }));
+    case "token":
+    default: return ctx.token ? [{ token: ctx.token }] : [];
+  }
+}
+
+/** Where a projectile starts: a point or a document, or null. */
+function effectSource(action, ctx, patch) {
+  switch (action.from) {
+    case "token": return ctx.token ?? null;
+    case "patch": return patch ? { x: patch.x + patch.width / 2, y: patch.y + patch.height / 2 } : null;
+    case "doc": {
+      const doc = typeof action.fromDoc === "string" && action.fromDoc ? fromUuidSync(action.fromDoc) : null;
+      return doc?.parent === ctx.scene ? docCenter(doc) : null;
+    }
+    case "tile":
+    default: return docCenter(ctx.tile);
+  }
+}
+
 registerAction("effect", {
   label: "DXTT.Action.effect", icon: "fa-solid fa-wand-sparkles", group: "scene",
   fields: [
-    { key: "file", type: "file", label: "DXTT.Field.EffectFile", fileType: "imagevideo", default: "" },
-    { key: "at", type: "select", label: "DXTT.Field.At", default: "token",
-      options: { token: "DXTT.Option.TriggerToken", tile: "DXTT.Option.ThisTile", patch: "DXTT.Option.RandomPatch" } },
-    { key: "patchWidth", type: "number", label: "DXTT.Field.PatchWidth", hint: "DXTT.Field.PatchHint", default: 4, min: 1, max: 50, step: 1, showIf: a => a.at === "patch" },
-    { key: "patchHeight", type: "number", label: "DXTT.Field.PatchHeight", default: 4, min: 1, max: 50, step: 1, showIf: a => a.at === "patch" },
+    { key: "file", type: "file", label: "DXTT.Field.EffectFile", hint: "DXTT.Field.EffectFileHint", fileType: "imagevideo", default: "",
+      placeholder: "DXTT.Placeholder.EffectFile", sequencerDb: true },
+    { key: "mode", type: "select", label: "DXTT.Field.EffectMode", default: "place", options: EFFECT_MODES },
+    { key: "from", type: "select", label: "DXTT.Field.EffectFrom", default: "tile", options: EFFECT_FROM, showIf: a => a.mode === "projectile" },
+    { key: "fromDoc", type: "doc", label: "DXTT.Field.EffectFromDoc", docTypes: ["Tile", "Token", "Note"],
+      showIf: a => a.mode === "projectile" && a.from === "doc" },
+    { key: "at", type: "select", label: "DXTT.Field.At", default: "token", options: EFFECT_AT },
+    { key: "targetTokens", type: "docs", label: "DXTT.Field.Tokens", docTypes: ["Token"], showIf: a => a.at === "picked" },
+    { key: "patchWidth", type: "number", label: "DXTT.Field.PatchWidth", hint: "DXTT.Field.PatchHint", default: 4, min: 1, max: 50, step: 1,
+      showIf: a => a.at === "patch" || (a.mode === "projectile" && a.from === "patch") },
+    { key: "patchHeight", type: "number", label: "DXTT.Field.PatchHeight", default: 4, min: 1, max: 50, step: 1,
+      showIf: a => a.at === "patch" || (a.mode === "projectile" && a.from === "patch") },
     { key: "scale", type: "number", label: "DXTT.Field.Scale", default: 1, min: 0.1, max: 10, step: 0.1 },
-    { key: "below", type: "checkbox", label: "DXTT.Field.BelowTokens", default: false }
+    { key: "repeats", type: "number", label: "DXTT.Field.Repeats", default: 1, min: 1, max: MAX_REPEATS, step: 1 },
+    { key: "repeatDelay", type: "number", label: "DXTT.Field.RepeatDelay", default: 0.5, min: 0, max: 60, step: 0.1, showIf: a => Number(a.repeats) > 1 },
+    { key: "duration", type: "number", label: "DXTT.Field.EffectDuration", hint: "DXTT.Field.EffectDurationHint", default: 0, min: 0, max: 3600, step: 0.5 },
+    { key: "fade", type: "number", label: "DXTT.Field.Fade", default: 0, min: 0, max: 60, step: 0.1 },
+    { key: "opacity", type: "number", label: "DXTT.Field.Opacity", default: 1, min: 0, max: 1, step: 0.05 },
+    { key: "who", type: "select", label: "DXTT.Field.Who", default: "all", options: WHO },
+    { key: "below", type: "checkbox", label: "DXTT.Field.BelowTokens", default: false },
+    { key: "randomRotation", type: "checkbox", label: "DXTT.Field.RandomRotation", default: false, showIf: a => a.mode !== "projectile" },
+    { key: "mirror", type: "checkbox", label: "DXTT.Field.RandomMirror", default: false },
+    { key: "wait", type: "checkbox", label: "DXTT.Field.WaitForEffect", hint: "DXTT.Field.WaitForEffectHint", default: false, showIf: a => !a.persist },
+    { key: "persist", type: "checkbox", label: "DXTT.Field.Persist", hint: "DXTT.Field.PersistHint", default: false },
+    { key: "name", type: "text", label: "DXTT.Field.EffectName", hint: "DXTT.Field.EffectNameHint", default: "", showIf: a => !!a.persist }
   ],
   summary: a => {
     const file = (a.file || "").split("/").pop();
-    return a.at === "patch" ? `${patchSquares(a.patchWidth)} × ${patchSquares(a.patchHeight)}${file ? ` · ${file}` : ""}` : file;
+    const at = a.at === "patch" ? `${patchSquares(a.patchWidth)} × ${patchSquares(a.patchHeight)}` : L(EFFECT_AT[a.at] ?? EFFECT_AT.token);
+    const where = a.mode === "projectile" ? `${L(EFFECT_FROM[a.from] ?? EFFECT_FROM.tile)} → ${at}` : at;
+    return [where, file, a.persist ? L("DXTT.Field.Persist") : ""].filter(Boolean).join(" · ");
   },
   async run(action, ctx) {
     // The patch is picked even without Sequencer or a file, so later actions can still target it
     let patch = null;
-    if (action.at === "patch") {
+    if (action.at === "patch" || (action.mode === "projectile" && action.from === "patch")) {
       patch = randomPatch(ctx.tile, ctx.scene, action.patchWidth, action.patchHeight);
       ctx.patch = patch;
       if (!patch) {
@@ -883,21 +941,55 @@ registerAction("effect", {
         return;
       }
     }
-    if (!action.file) return;
-    const Seq = globalThis.Sequence;
-    if (!Seq || !game.modules.get("sequencer")?.active) {
+    const file = String(action.file ?? "").trim();
+    if (!file) return;
+    const api = sequencerApi();
+    if (!api) {
       crumb("action.skipped", { type: "effect", reason: "noSequencer", depth: ctx.depth });
       ui.notifications.warn(L("DXTT.Notify.NoSequencer"));
       return;
     }
-    const scale = Number(action.scale) || 1;
-    const seq = new Seq();
-    const fx = seq.effect().file(action.file);
-    if (patch) fx.atLocation({ x: patch.x + patch.width / 2, y: patch.y + patch.height / 2 }).size({ width: patch.width * scale, height: patch.height * scale });
-    else if (action.at === "token" && ctx.token) fx.atLocation(ctx.token).scaleToObject(scale);
-    else fx.atLocation(docCenter(ctx.tile)).size({ width: ctx.tile.width * scale, height: ctx.tile.height * scale });
-    if (action.below) fx.belowTokens();
+    if (!databaseEntryKnown(api.Sequencer, file)) {
+      crumb("action.skipped", { type: "effect", reason: "unknownEntry", depth: ctx.depth });
+      ui.notifications.warn(game.i18n.format("DXTT.Notify.UnknownEffect", { file }));
+      return;
+    }
+    const opts = effectOptions(action);
+    const places = effectPlaces(action, ctx, patch);
+    const from = opts.projectile ? effectSource(action, ctx, patch) : null;
+    if (!places.length || (opts.projectile && !from)) {
+      crumb("action.skipped", { type: "effect", reason: places.length ? "noSource" : "noTargets", depth: ctx.depth });
+      return;
+    }
+    const users = action.who && action.who !== "all" ? recipients(Object.hasOwn(WHO, action.who) ? action.who : "all", ctx) : null;
+    if (users && !users.length) return;
+    const seq = new api.Sequence({ moduleName: MODULE_ID });
+    const count = addEffects(seq, file, opts, places, { from, origin: ctx.tile?.uuid ?? null, users });
+    crumb("effect.play", {
+      mode: ownId(action.mode, EFFECT_MODES), at: ownId(action.at, EFFECT_AT), count, repeats: opts.repeats,
+      persist: opts.persist, wait: opts.wait, database: isDatabasePath(file)
+    });
     await seq.play();
+  }
+});
+
+registerAction("effectEnd", {
+  label: "DXTT.Action.effectEnd", icon: "fa-solid fa-wand-magic", group: "scene",
+  fields: [
+    { key: "scope", type: "select", label: "DXTT.Field.EffectEndScope", default: "tile",
+      options: { tile: "DXTT.Option.EffectEndTile", name: "DXTT.Option.EffectEndName" } },
+    { key: "name", type: "text", label: "DXTT.Field.EffectName", default: "", showIf: a => a.scope === "name" }
+  ],
+  summary: a => (a.scope === "name" ? String(a.name ?? "") : L("DXTT.Option.EffectEndTile")),
+  async run(action, ctx) {
+    const api = sequencerApi();
+    if (!api) {
+      crumb("action.skipped", { type: "effectEnd", reason: "noSequencer", depth: ctx.depth });
+      return;
+    }
+    const name = action.scope === "name" ? String(action.name ?? "").trim() : "";
+    if (action.scope === "name" && !name) return;
+    await endEffects(api.Sequencer, { name, origin: name ? null : ctx.tile?.uuid, sceneId: ctx.scene?.id });
   }
 });
 

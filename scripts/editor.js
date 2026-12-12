@@ -76,6 +76,7 @@ export class TileTriggersEditor extends HandlebarsApplicationMixin(ApplicationV2
       removeDoc: TileTriggersEditor.#onRemoveDoc,
       showDoc: TileTriggersEditor.#onShowDoc,
       browseFile: TileTriggersEditor.#onBrowseFile,
+      sequencerDatabase: TileTriggersEditor.#onSequencerDatabase,
       copy: TileTriggersEditor.#onCopy,
       paste: TileTriggersEditor.#onPaste,
       resetAll: TileTriggersEditor.#onResetAll,
@@ -587,6 +588,11 @@ export class TileTriggersEditor extends HandlebarsApplicationMixin(ApplicationV2
     }).render({ force: true });
   }
 
+  /** Open Sequencer's Database Viewer: clicking an entry there copies its path to paste into the field. */
+  static #onSequencerDatabase() {
+    globalThis.Sequencer?.DatabaseViewer?.show?.();
+  }
+
   static #onCopy() {
     if (!this.data) return;
     TileTriggersEditor.clipboard = deepClone(this.data.triggers);
@@ -699,7 +705,8 @@ function renderField(f, value, path, context = {}) {
       return `<div class="dxtt-field wide">${label}<textarea data-path="${path}" rows="3" ${ph}>${esc(value)}</textarea><p class="hint">${esc(L("DXTT.App.Placeholders"))}</p></div>`;
     case "file":
       return `<div class="dxtt-field wide">${label}<div class="dxtt-file"><input type="text" data-path="${path}" data-rerender value="${esc(value)}" ${ph}>
-        <button type="button" data-action="browseFile" data-path="${path}" data-file-type="${f.fileType ?? "any"}" data-tooltip="FILES.BrowseTooltip"><i class="fa-solid fa-file-import"></i></button></div></div>`;
+        <button type="button" data-action="browseFile" data-path="${path}" data-file-type="${f.fileType ?? "any"}" data-tooltip="FILES.BrowseTooltip"><i class="fa-solid fa-file-import"></i></button>${f.sequencerDb && globalThis.Sequencer?.DatabaseViewer
+          ? `<button type="button" data-action="sequencerDatabase" data-tooltip="DXTT.App.SequencerDatabase"><i class="fa-solid fa-database"></i></button>` : ""}</div></div>`;
     case "doc":
     case "docs": {
       const single = f.type === "doc";

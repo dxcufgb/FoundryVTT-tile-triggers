@@ -8,6 +8,7 @@ the active GM's client. No build step; unit tests in `tests/` run with `node --t
 - `scripts/engine.js` – trigger conditions (`fireBlocker` / `shouldFire`), movement, combat turn and round events,
   dispatch to the active GM and the socket.
 - `scripts/actions.js` – the action types and `runActions`. `scripts/editor.js` – the Tile Triggers window.
+- `scripts/sequencer.js` – how a "Play animation" action becomes Sequencer effects (`addEffects`), and "Stop animation".
 - `scripts/canvas.js` (click triggers, GM outlines), `scripts/disarm.js`, `scripts/shake.js`, `scripts/geometry.js`.
 - `scripts/debug-recorder.js` – optional integration with Dxcufgb's Debug Recorder (`dxcufgbs-debug-recorder`):
   registers the snapshot and exports `crumb(key, data)`, a no-op unless the recorder is active and recording.
