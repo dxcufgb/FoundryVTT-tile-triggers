@@ -537,20 +537,37 @@ registerAction("reveal", {
     }
     // The animation plays on each token as it is shown (not on hidden ones), started just before the reveal
     const shown = changes.filter(([doc, hidden]) => !hidden && doc.documentName === "Token");
-    if (action.effect && shown.length) playOnTokens(action.effect, shown.map(([doc]) => doc), Number(action.effectScale) || 1.5, ctx);
+    if (action.effect && shown.length) {
+      // A saved scale outside the field's range (or not a number) is clamped; an animation that can't be built never
+      // stops the reveal itself
+      const scale = Math.clamp(Number.isFinite(Number(action.effectScale)) ? Number(action.effectScale) || 1.5 : 1.5, 0.1, 10);
+      try {
+        playOnTokens(action.effect, shown.map(([doc]) => doc), scale, ctx);
+      } catch (err) {
+        console.warn(`${MODULE_ID} | reveal animation failed`, err);
+      }
+    }
     for (const [doc, hidden] of changes) await doc.update({ hidden });
   }
 });
 
-/** Play one effect on each token (centre, sized to the token × scale), in one Sequencer sequence. Not awaited. */
+/**
+ * Play one effect on each token (centre, sized to the token × scale), in one Sequencer sequence. Not awaited.
+ * Only tokens on the scene this client views: Sequencer places a coordinate-only effect on the viewed scene, so a token
+ * revealed on another scene gets no animation rather than one on the wrong map.
+ */
 function playOnTokens(file, tokens, scale, ctx) {
   const Seq = globalThis.Sequence;
   if (!Seq || !game.modules.get("sequencer")?.active) {
     crumb("action.skipped", { type: "reveal", reason: "noSequencer", depth: ctx?.depth ?? 0 });
     return;
   }
+  const viewed = canvas?.scene?.id ?? null;
+  const here = tokens.filter(doc => !doc.parent?.id || doc.parent.id === viewed);
+  if (here.length < tokens.length) crumb("action.skipped", { type: "reveal", reason: "otherScene", depth: ctx?.depth ?? 0 });
+  if (!here.length) return;
   const seq = new Seq();
-  for (const doc of tokens) {
+  for (const doc of here) {
     const g = doc.parent?.grid ?? { sizeX: 100, sizeY: 100 };
     const c = docCenter(doc);
     if (!c) continue;
