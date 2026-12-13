@@ -21,7 +21,7 @@
  */
 
 import { MODULE_ID, QUERY_ROLL, SOCKET, MAX_DEPTH } from "./constants.js";
-import { tileContains, tokenInside, centerAt } from "./geometry.js";
+import { tileContains, tokenInside, centerAt, repeatCells } from "./geometry.js";
 import { isDisarmed, setDisarmed } from "./disarm.js";
 import { SHAKE_STRENGTHS, shakeAmplitude, shakeSeconds, shakeCanvas } from "./shake.js";
 import { crumb, noteError } from "./debug-recorder.js";
@@ -861,15 +861,18 @@ registerAction("effect", {
   fields: [
     { key: "file", type: "file", label: "DXTT.Field.EffectFile", fileType: "imagevideo", default: "" },
     { key: "at", type: "select", label: "DXTT.Field.At", default: "token",
-      options: { token: "DXTT.Option.TriggerToken", tile: "DXTT.Option.ThisTile", patch: "DXTT.Option.RandomPatch" } },
+      options: { token: "DXTT.Option.TriggerToken", tile: "DXTT.Option.ThisTile", patch: "DXTT.Option.RandomPatch", repeat: "DXTT.Option.RepeatTile" } },
     { key: "patchWidth", type: "number", label: "DXTT.Field.PatchWidth", hint: "DXTT.Field.PatchHint", default: 4, min: 1, max: 50, step: 1, showIf: a => a.at === "patch" },
     { key: "patchHeight", type: "number", label: "DXTT.Field.PatchHeight", default: 4, min: 1, max: 50, step: 1, showIf: a => a.at === "patch" },
+    { key: "stagger", type: "number", label: "DXTT.Field.Stagger", hint: "DXTT.Field.RepeatHint", default: 250, min: 0, max: 5000, step: 50, showIf: a => a.at === "repeat" },
     { key: "scale", type: "number", label: "DXTT.Field.Scale", default: 1, min: 0.1, max: 10, step: 0.1 },
     { key: "below", type: "checkbox", label: "DXTT.Field.BelowTokens", default: false }
   ],
   summary: a => {
     const file = (a.file || "").split("/").pop();
-    return a.at === "patch" ? `${patchSquares(a.patchWidth)} × ${patchSquares(a.patchHeight)}${file ? ` · ${file}` : ""}` : file;
+    if (a.at === "patch") return `${patchSquares(a.patchWidth)} × ${patchSquares(a.patchHeight)}${file ? ` · ${file}` : ""}`;
+    if (a.at === "repeat") return `${L("DXTT.Option.RepeatTile")}${file ? ` · ${file}` : ""}`;
+    return file;
   },
   async run(action, ctx) {
     // The patch is picked even without Sequencer or a file, so later actions can still target it
@@ -892,6 +895,18 @@ registerAction("effect", {
     }
     const scale = Number(action.scale) || 1;
     const seq = new Seq();
+    if (action.at === "repeat") {
+      // Copies side by side along the tile's long side, each starting up to "stagger" ms late
+      const stagger = Math.clamp(Number(action.stagger) || 0, 0, 5000);
+      for (const cell of repeatCells(ctx.tile)) {
+        const copy = seq.effect().file(action.file).atLocation({ x: cell.x, y: cell.y })
+          .size({ width: cell.width * scale, height: cell.height * scale });
+        if (stagger) copy.delay(Math.round(Math.random() * stagger));
+        if (action.below) copy.belowTokens();
+      }
+      await seq.play();
+      return;
+    }
     const fx = seq.effect().file(action.file);
     if (patch) fx.atLocation({ x: patch.x + patch.width / 2, y: patch.y + patch.height / 2 }).size({ width: patch.width * scale, height: patch.height * scale });
     else if (action.at === "token" && ctx.token) fx.atLocation(ctx.token).scaleToObject(scale);

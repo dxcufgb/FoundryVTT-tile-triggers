@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.3.0
+
+- **Play animation** can play **Repeated along this tile**: the tile's long side is cut into equal stretches as long as its short side (a 40 × 3 tile gets 13, at most 50), and the animation plays once in each, so a long, narrow tile is covered edge to edge instead of one copy stretched into a smear. A square or nearly square tile gets one copy the size of the tile. Scale applies to each copy; rotated tiles place the copies along the rotation.
+- New field **Stagger (ms)** for it (default 250, 0 = all together): each copy starts at a random moment up to that late, so the strip doesn't pulse in lockstep.
+- Unit tests for the copy layout, run by CI.
+
 ## 1.2.2
 
 - Optional integration with Dxcufgb's Debug Recorder (`dxcufgbs-debug-recorder`): while the GM records, Tile Triggers adds a snapshot of its runtime state (trigger and action counts on the viewed scene, detected integrations, engine queues, error counts) and breadcrumbs for trigger evaluation, firing, refusals, actions, saving throw results, socket relays and the editor. Only counts, booleans and the module's own ids are recorded, never names, texts, paths or URLs. Without the recorder nothing changes.
