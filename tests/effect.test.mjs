@@ -55,3 +55,58 @@ test("This tile still plays one effect the size of the tile", async () => {
 test("the summary names the repeat placement", () => {
   assert.equal(ACTIONS.effect.summary({ at: "repeat", file: "a/b/fx.webm" }), "DXTT.Option.RepeatTile · fx.webm");
 });
+
+/* ---- Reveal: an animation on each token shown ---- */
+
+globalThis.canvas = { scene: { id: "here" } };
+
+function token(id, hidden, x = 0, y = 0, scene = "here") {
+  return { id, documentName: "Token", hidden, x, y, width: 1, height: 1, parent: { id: scene, grid: { sizeX: 100, sizeY: 100 } },
+    updates: [], async update(d) { this.updates.push(d); Object.assign(this, d); } };
+}
+
+test("Reveal plays the animation once per token it shows, sized to the token", async () => {
+  const a = token("a", true, 0, 0), b = token("b", true, 300, 100), c = token("c", false, 500, 500);
+  const docs = { a, b, c };
+  globalThis.fromUuidSync = uuid => docs[uuid];
+  played = [];
+  await ACTIONS.reveal.run({ docs: ["a", "b", "c"], mode: "show", effect: "puff.webm", effectScale: 1.5 }, { depth: 0 });
+  assert.equal(played.length, 1);
+  const fx = played[0];
+  assert.equal(fx.length, 2);                                   // c was already visible
+  assert.deepEqual(fx.map(e => e.at), [{ x: 50, y: 50 }, { x: 350, y: 150 }]);
+  assert.ok(fx.every(e => e.file === "puff.webm" && e.size.width === 150 && e.size.height === 150));
+  assert.equal(a.hidden, false); assert.equal(b.hidden, false); assert.equal(c.updates.length, 0);
+});
+
+test("Reveal plays nothing without an effect, or when it hides tokens", async () => {
+  const a = token("a", true), b = token("b", false);
+  globalThis.fromUuidSync = uuid => ({ a, b })[uuid];
+  played = [];
+  await ACTIONS.reveal.run({ docs: ["a"], mode: "show", effect: "" }, { depth: 0 });
+  await ACTIONS.reveal.run({ docs: ["b"], mode: "hide", effect: "puff.webm" }, { depth: 0 });
+  assert.equal(played.length, 0);
+  assert.equal(a.hidden, false); assert.equal(b.hidden, true);
+});
+
+test("Reveal clamps a bad scale and skips tokens on another scene, but still reveals them", async () => {
+  const a = token("a", true), b = token("b", true, 0, 0, "elsewhere");
+  globalThis.fromUuidSync = uuid => ({ a, b })[uuid];
+  played = [];
+  await ACTIONS.reveal.run({ docs: ["a", "b"], mode: "show", effect: "puff.webm", effectScale: 1e308 }, { depth: 0 });
+  assert.equal(played.length, 1);
+  assert.equal(played[0].length, 1);                            // only the token on the viewed scene
+  assert.equal(played[0][0].size.width, 1000);                  // 100 px × the clamped scale 10
+  assert.equal(a.hidden, false); assert.equal(b.hidden, false);
+});
+
+test("An animation that throws doesn't stop the reveal", async () => {
+  const a = token("a", true);
+  globalThis.fromUuidSync = uuid => ({ a })[uuid];
+  const real = globalThis.Sequence;
+  globalThis.Sequence = class { effect() { throw new Error("bad file"); } };
+  try {
+    await ACTIONS.reveal.run({ docs: ["a"], mode: "show", effect: "puff.webm", effectScale: 1.5 }, { depth: 0 });
+  } finally { globalThis.Sequence = real; }
+  assert.equal(a.hidden, false);
+});
