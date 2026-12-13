@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.4.0
+
+- **Show / hide** (reveal) gets an optional **Animation on each token shown** (a Sequencer / JB2A file or database name) and a **Scale** (default 1.5): every token the action shows gets the animation, centred on it and sized to the token × scale, started just before it appears. Nothing plays for tokens being hidden, tokens already visible, or tiles and notes. Without Sequencer the reveal still happens.
+- Unit tests for it, run by CI.
+
 ## 1.3.0
 
 - **Play animation** can play **Repeated along this tile**: the tile's long side is cut into equal stretches as long as its short side (a 40 × 3 tile gets 13, at most 50), and the animation plays once in each, so a long, narrow tile is covered edge to edge instead of one copy stretched into a smear. A square or nearly square tile gets one copy the size of the tile. Scale applies to each copy; rotated tiles place the copies along the rotation.

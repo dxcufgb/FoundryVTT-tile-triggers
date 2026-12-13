@@ -522,18 +522,42 @@ registerAction("reveal", {
   fields: [
     { key: "docs", type: "docs", label: "DXTT.Field.Things", docTypes: HIDEABLE },
     { key: "mode", type: "select", label: "DXTT.Field.Mode", default: "show",
-      options: { show: "DXTT.Option.Show", hide: "DXTT.Option.Hide", toggle: "DXTT.Option.Toggle" } }
+      options: { show: "DXTT.Option.Show", hide: "DXTT.Option.Hide", toggle: "DXTT.Option.Toggle" } },
+    { key: "effect", type: "file", label: "DXTT.Field.RevealEffect", hint: "DXTT.Field.RevealEffectHint", fileType: "imagevideo", default: "" },
+    { key: "effectScale", type: "number", label: "DXTT.Field.Scale", default: 1.5, min: 0.1, max: 10, step: 0.1, showIf: a => !!a.effect }
   ],
-  summary: a => `${L({ show: "DXTT.Option.Show", hide: "DXTT.Option.Hide", toggle: "DXTT.Option.Toggle" }[a.mode])} ×${a.docs?.length ?? 0}`,
+  summary: a => `${L({ show: "DXTT.Option.Show", hide: "DXTT.Option.Hide", toggle: "DXTT.Option.Toggle" }[a.mode])} ×${a.docs?.length ?? 0}${a.effect ? ` · ${String(a.effect).split("/").pop()}` : ""}`,
   async run(action, ctx) {
+    const changes = [];
     for (const uuid of action.docs ?? []) {
       const doc = fromUuidSync(uuid);
       if (!doc || !("hidden" in doc)) continue;
       const hidden = action.mode === "toggle" ? !doc.hidden : action.mode === "hide";
-      if (doc.hidden !== hidden) await doc.update({ hidden });
+      if (doc.hidden !== hidden) changes.push([doc, hidden]);
     }
+    // The animation plays on each token as it is shown (not on hidden ones), started just before the reveal
+    const shown = changes.filter(([doc, hidden]) => !hidden && doc.documentName === "Token");
+    if (action.effect && shown.length) playOnTokens(action.effect, shown.map(([doc]) => doc), Number(action.effectScale) || 1.5, ctx);
+    for (const [doc, hidden] of changes) await doc.update({ hidden });
   }
 });
+
+/** Play one effect on each token (centre, sized to the token × scale), in one Sequencer sequence. Not awaited. */
+function playOnTokens(file, tokens, scale, ctx) {
+  const Seq = globalThis.Sequence;
+  if (!Seq || !game.modules.get("sequencer")?.active) {
+    crumb("action.skipped", { type: "reveal", reason: "noSequencer", depth: ctx?.depth ?? 0 });
+    return;
+  }
+  const seq = new Seq();
+  for (const doc of tokens) {
+    const g = doc.parent?.grid ?? { sizeX: 100, sizeY: 100 };
+    const c = docCenter(doc);
+    if (!c) continue;
+    seq.effect().file(file).atLocation(c).size({ width: doc.width * (g.sizeX ?? g.size) * scale, height: doc.height * (g.sizeY ?? g.size) * scale });
+  }
+  seq.play().catch(err => console.warn(`${MODULE_ID} | reveal animation failed`, err));
+}
 
 registerAction("door", {
   label: "DXTT.Action.door", icon: "fa-solid fa-door-open", group: "scene",
