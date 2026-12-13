@@ -100,3 +100,32 @@ export function samplePath(token, origin, waypoints) {
   });
   return out;
 }
+
+/** The most copies "Repeated along this tile" plays. */
+export const MAX_REPEAT = 50;
+
+/**
+ * The cells "Repeated along this tile" plays an effect in: the tile's long side cut into round(long / short)
+ * equal cells (1 to MAX_REPEAT), each as deep as the short side, so together they cover the tile exactly.
+ * Rotation aware: the cells' centres lie along the rotated tile; the cells themselves are not rotated.
+ * @param {{x:number,y:number,width:number,height:number,rotation?:number}} tile
+ * @returns {{x:number,y:number,width:number,height:number}[]} each cell's centre and size, in scene pixels
+ */
+export function repeatCells(tile) {
+  const w = Math.abs(Number(tile.width)), h = Math.abs(Number(tile.height));
+  if (!(w > 0) || !(h > 0)) return [];
+  const horizontal = w >= h;
+  const long = horizontal ? w : h, short = horizontal ? h : w;
+  const n = Math.min(Math.max(Math.round(long / short), 1), MAX_REPEAT);
+  const step = long / n;
+  const cx = tile.x + w / 2, cy = tile.y + h / 2;
+  const r = ((Number(tile.rotation) || 0) * Math.PI) / 180, c = Math.cos(r), s = Math.sin(r);
+  const cells = [];
+  for (let i = 0; i < n; i++) {
+    const d = -long / 2 + step * (i + 0.5);       // offset along the long side, from the centre
+    const lx = horizontal ? d : 0, ly = horizontal ? 0 : d;
+    cells.push({ x: cx + lx * c - ly * s, y: cy + lx * s + ly * c,
+      width: horizontal ? step : short, height: horizontal ? short : step });
+  }
+  return cells;
+}
