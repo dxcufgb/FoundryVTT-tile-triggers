@@ -979,7 +979,7 @@ registerAction("chat", {
     { key: "speaker", type: "select", label: "DXTT.Field.Speaker", default: "narrator", options: { narrator: "DXTT.Option.Narrator", token: "DXTT.Option.TriggerToken" } },
     { key: "alias", type: "text", label: "DXTT.Field.Alias", default: "", showIf: a => a.speaker !== "token" }
   ],
-  summary: a => `${L({ gm: "DXTT.Option.WhisperGM", owners: "DXTT.Option.WhisperOwners", all: "DXTT.Option.Public" }[a.who])}: ${String(a.content ?? "").replace(/<[^>]+>/g, "").slice(0, 40)}`,
+  summary: a => `${L({ gm: "DXTT.Option.WhisperGM", owners: "DXTT.Option.WhisperOwners", all: "DXTT.Option.Public" }[a.who])}: ${esc(a.content).slice(0, 40)}`,
   async run(action, ctx) {
     const content = fmt(action.content, ctx).replace(/\n/g, "<br>");
     if (!content.trim()) return;
