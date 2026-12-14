@@ -30,6 +30,16 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
 const L = key => game.i18n.localize(key);
 const esc = s => foundry.utils.escapeHTML(String(s ?? ""));
 
+/**
+ * The text of an HTML snippet, for a summary: the browser's parser drops the tags (an inert document, nothing loads
+ * or runs) and whitespace is collapsed. Plain text, not HTML: the editor escapes the summary when it shows it.
+ */
+function plainText(html) {
+  const s = String(html ?? "");
+  const text = typeof DOMParser === "function" ? new DOMParser().parseFromString(s, "text/html").body.textContent : s;
+  return String(text ?? "").replace(/\s+/g, " ").trim();
+}
+
 export const ACTIONS = {};
 
 /** The action types this module defines itself (filled in below); others come from registerAction calls. */
@@ -979,7 +989,7 @@ registerAction("chat", {
     { key: "speaker", type: "select", label: "DXTT.Field.Speaker", default: "narrator", options: { narrator: "DXTT.Option.Narrator", token: "DXTT.Option.TriggerToken" } },
     { key: "alias", type: "text", label: "DXTT.Field.Alias", default: "", showIf: a => a.speaker !== "token" }
   ],
-  summary: a => `${L({ gm: "DXTT.Option.WhisperGM", owners: "DXTT.Option.WhisperOwners", all: "DXTT.Option.Public" }[a.who])}: ${String(a.content ?? "").replace(/<[^>]+>/g, "").slice(0, 40)}`,
+  summary: a => `${L({ gm: "DXTT.Option.WhisperGM", owners: "DXTT.Option.WhisperOwners", all: "DXTT.Option.Public" }[a.who])}: ${plainText(a.content).slice(0, 40)}`,
   async run(action, ctx) {
     const content = fmt(action.content, ctx).replace(/\n/g, "<br>");
     if (!content.trim()) return;
