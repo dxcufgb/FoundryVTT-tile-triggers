@@ -39,6 +39,11 @@ test("the summary keeps the first 40 characters of the text, not of the HTML", (
   assert.equal(text, "a".repeat(40));
 });
 
+test("the 40 characters are counted by code point, so a character outside the BMP is never cut in half", () => {
+  const text = summary(`${"a".repeat(38)}&amp;\u{1F409}x`).split(": ")[1];
+  assert.equal(text, `${"a".repeat(38)}&\u{1F409}`);
+});
+
 test("an empty or missing message gives an empty text", () => {
   assert.equal(summary(undefined), "DXTT.Option.WhisperGM: ");
   assert.equal(summary(""), "DXTT.Option.WhisperGM: ");
