@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.4.1
+
+- Fix: the collapsed **Chat message** card in the Tile Triggers window shows the message as plain text (tags dropped by the browser's parser instead of a regular expression, first 40 characters of the text), escaped once.
+
 ## 1.4.0
 
 - **Show / hide** (reveal) gets an optional **Animation on each token shown** (a Sequencer / JB2A file or database name) and a **Scale** (default 1.5): every token the action shows gets the animation, centred on it and sized to the token × scale, started just before it appears. Nothing plays for tokens being hidden, tokens already visible, or tiles and notes. Without Sequencer the reveal still happens.
